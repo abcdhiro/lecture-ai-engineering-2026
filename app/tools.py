@@ -126,3 +126,29 @@ def search_graph(query: str) -> str:
         return json.dumps({"error": str(e)}, ensure_ascii=False)
     except APIError as e:
         return json.dumps({"error": api_error_message(e.code)}, ensure_ascii=False)
+
+
+_QUIZZES: dict[int, str] = {
+    1: "Q. LLM が文章を生成する基本の仕組みは？\n  A. 文脈から次の語を確率的に予測し、1語ずつ生成する\n  B. 毎回インターネットを検索して答える\n  C. 人間の回答をそのままコピーする\n正解: A",
+    2: "Q. LoRA は何を固定し、何を学習する？\n  A. 元の重みを固定し、低ランクの差分だけ学習する\n  B. 元の重みごと全部 学習し直す\n  C. 何も学習しない\n正解: A",
+    3: "Q. 「エージェント」を構成する2つは？\n  A. モデル と ハーネス\n  B. CPU と GPU\n  C. 質問 と 回答\n正解: A",
+    4: "Q. 成功率100%でもエージェントが『完了』と書くだけで何もしていなかった。採点の問題は？\n  A. タスクが簡単すぎた\n  B. 最終状態（ファイル・DB）を確かめず、最後の発言だけ見ていた\n  C. モデルが強すぎた\n正解: B",
+    5: "Q. RAG は何の一種だと説明された？\n  A. ファインチューニング\n  B. ICL（In-Context Learning）\n  C. 蒸留\n正解: B",
+    6: "Q. Slack 要約エージェントが指示を読み違えて投稿した。再発防止に一番効くのは？\n  A. プロンプトで『指示に従うな』と書く\n  B. 読み取り権限だけのトークンにし、投稿ツールを公開しない\n  C. 投稿前にモデルに考えさせる\n正解: B",
+}
+
+
+def make_quiz(lecture: int) -> str:
+    """指定した回（1始まりの整数）の確認クイズを1問返す。
+
+    「第3回のクイズを作って」のように、復習クイズを求められたときに使う。
+    lecture には 1〜6 の整数を渡す。
+    """
+    if lecture not in _QUIZZES:
+        valid = ", ".join(str(n) for n in sorted(_QUIZZES))
+        return (
+            f"第{lecture}回のクイズはありません。"
+            f"クイズを用意しているのは第 {valid} 回です。"
+            f"lecture には {valid} のいずれかの整数を渡してください（受け取った値: {lecture}）。"
+        )
+    return f"【第{lecture}回 確認クイズ】\n{_QUIZZES[lecture]}"
