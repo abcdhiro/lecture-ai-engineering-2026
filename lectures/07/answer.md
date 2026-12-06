@@ -78,8 +78,8 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎 / 実装
+- やったこと：Terraform で simplechat を自分の AWS アカウントに初回デプロイし、公開 URL からログインして質問・回答を確認した。ログイン前の API が 401 になることと、CloudWatch Logs で使ったモデル・トークン数・実行時間を確認し、推論の月額を試算した（基礎）。続けて、モデルを Nova Lite から Nova Micro に変えて plan の差分を読んでから再デプロイし、同じ質問で前後を比べたあと、元に戻した（実装）。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
   - 動作：「クラウドとは何？3行で説明して」と質問。モデルは us.amazon.nova-lite-v1:0（自分のアカウントの Bedrock）、入力 12 / 出力 94 トークン、Lambda の Duration は 3,025ms（うちコールドスタートの Init Duration が 356ms。ログの時刻差から見ると、Bedrock の応答は約1.1秒）。stopReason は end_turn で、回答は途中で切れていない。
   - 公開範囲：画面（CloudFront）の URL は誰でも開けるが、ログインできるのは allowed_emails に登録した自分のアドレスだけ。画面からのサインアップはできない（Cognito の allow_admin_create_user_only = true）。API は、ログインで得た Cognito のトークンがないと 401 になり、Lambda も Bedrock も呼ばれない。画面ファイルの S3 バケットは一般公開をブロックし、CloudFront（OAC）経由でのみ読める。
@@ -104,10 +104,24 @@
 
 <!-- 実装まで進んだら書きます。 -->
 
-- 変更したところと理由：
-- plan の差分（最後の行と、変わるリソース）：
-- 変更の前後の結果（同じ質問での違い）：
-- 戻し方と、戻した結果：
+- 変更したところと理由：`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変えた。より安いモデル（単価は Lite の約6割）にしたとき、短い質問への回答の品質・速度・費用がどう変わるかを確かめた。
+- plan の差分（最後の行と、変わるリソース）：`Plan: 0 to add, 1 to change, 0 to destroy.`。変わるのは `aws_lambda_function.chat` の update in-place だけで、環境変数 `"MODEL_ID" = "us.amazon.nova-lite-v1:0" -> "us.amazon.nova-micro-v1:0"`（もう1つの環境変数 SHARED_BEDROCK_ROLE_ARN は変化なし）。Outputs の model_id も同じく変わる。削除や置き換えはない。
+- 変更の前後の結果（同じ質問での違い）：質問は「クラウドとは何？3行で説明して」。各モデルで2回ずつ送り、2回目は同じ会話の続き。
+| | 入力/出力トークン | Duration | Bedrock の応答（ログの時刻差） |
+|---|---|---|---|
+| Lite（変更前）1回目 | 12 / 94 | 3,025ms（コールドスタート、Init 356ms） | 約1.14秒 |
+| Micro 1回目 | 12 / 85 | 2,944ms（コールドスタート、Init 371ms） | 約1.07秒 |
+| Micro 2回目 | 114 / 75 | 722ms | 約0.72秒 |
+| Lite（戻した後）1回目 | 12 / 112 | 3,031ms（コールドスタート、Init 279ms） | 約1.21秒 |
+| Lite（戻した後）2回目 | 140 / 109 | 975ms | 約0.96秒 |
+
+  - 回答はどちらも3文で、stopReason はすべて end_turn。短い説明なら Micro でも品質はほぼ同等だった（Micro のほうがやや短く、Lite は IaaS・PaaS・SaaS など少し詳しく書く傾向）
+  - ウォーム時（2回目）の Duration は Micro 722ms、Lite 975ms で、Micro のほうが約25%速かった（各1回ずつの比較なので傾向として見る）
+  - 変更直後の1回目は、環境変数が変わって Lambda の実行環境が作り直されるため、どちらもコールドスタートで約3秒かかった。このうち Bedrock の応答は約1秒で、残りは起動と初期化の時間
+  - 2回目は1回目のやりとりが履歴として入力に入るため、入力トークンが 12 → 114（Micro）／140（Lite）に増えた
+  - 同じ Lite・同じ質問でも、出力は 94 と 112 トークンで毎回変わった（temperature 0.7 による生成のぶれ）
+  - 推論の月額（20,000回/月、1回目の実測トークン）：Lite 約 $0.47 → Micro 約 $0.25。入力500・出力300と仮定すると Lite 約 $2.04 → Micro 約 $1.19（Micro は入力 $0.035・出力 $0.14 / 100万トークン）
+- 戻し方と、戻した結果：`terraform.tfvars` は Git の管理外で `git restore` では戻らないため、`model_id` を手で `us.amazon.nova-lite-v1:0` に書き戻し、`terraform plan -out=day7.tfplan` で差分が `MODEL_ID` の micro → lite の1件だけ（`Plan: 0 to add, 1 to change, 0 to destroy.`）であることを確かめてから `terraform apply day7.tfplan` で適用した（`Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`）。画面から同じ質問を送り、ログの `Using model: us.amazon.nova-lite-v1:0` で元に戻ったことを確認した。
 
 ### 発展1 の記録
 
