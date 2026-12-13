@@ -1,4 +1,15 @@
-# 第4回: tools/annotate.py（Streamlit）の設定。Codespaces のポート転送で開けるようにする
+@abcdhiro ➜ /workspaces/lecture-ai-engineering-2026 (lec08) $ uv run --with mlflow==3.18.0 python -m app.gate --name ルールを追加
+[条件] モデル gemini-3.5-flash-lite ／ 指示 b922c00126d0 ／ 評価セット data/eval/lec08_regression.jsonl v1 ／ コミット 14c4edf（未コミットの変更あり）
+[段階0] テストを実行します（LLM を呼びません）
+  28 passed in 5.55s
+  ベースラインから変わったもの: なし（答えを決めるものは同じです。CI なら段階1を省けます）
+[段階1] 退行ケース 3 件で回答を作り、ルールで判定します（LLM を呼びます）
+  lec01-5steps   出典 ✓  検索 ✓  検索エラーなし ✓  根拠の回 ✓  出典のページ ✓  → 合格（モデル応答 2 回・7.2 秒）
+  モデルが混み合っています（503）。少し待ってから再実行してください。（30 秒待って再実行します）
+  モデルが混み合っています（503）。少し待ってから再実行してください。（30 秒待って再実行します）
+モデルが混み合っています（503）。少し待ってから再実行してください。
+2026/12/13 05:34:52 INFO mlflow.tracing.export.async_export_queue: Flushing the async trace logging queue before program exit. This may take a while...
+@abcdhiro ➜ /workspaces/lecture-ai-engineering-2026 (lec08) $ # 第4回: tools/annotate.py（Streamlit）の設定。Codespaces のポート転送で開けるようにする
 [server]
 headless = true
 port = 8501
